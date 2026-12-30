@@ -1,0 +1,31 @@
+[project]
+name = "face-swap-agent"
+version = "0.1.0"
+description = "Split a video into frames, swap faces in every frame, rebuild the video with the original audio."
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "insightface==0.7.3",
+    "onnxruntime>=1.17",
+    "opencv-python>=4.9",
+    "numpy<2",
+    "tqdm>=4.66",
+    "replicate>=1.0",
+    "ultralytics>=8.3",
+    "lap>=0.5",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+]
+
+[project.scripts]
+faceswap = "faceswap.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["faceswap"]
+
+[tool.setuptools.package-data]
+faceswap = ["ui.html"]

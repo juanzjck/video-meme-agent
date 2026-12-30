@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faceswap Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --light: #EEF1F4;   /* lightbox */
+  --paper: #FFFFFF;
+  --ink: #15181D;
+  --muted: #5E6672;
+  --line: #D5DAE0;
+  --film: #1B1E23;    /* film base */
+  --edge: #C98A1B;    /* edge-print amber: frame numbers */
+  --cue: #1F6F8B;     /* actions */
+  --cue-ink: #FFFFFF;
+  --bad: #B3362B;
+  --ok: #2E7D4F;
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --body: "Instrument Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --light: #111418; --paper: #191D23; --ink: #E7EAEE; --muted: #9AA3AE; --line: #2C323A;
+    --film: #07080A; --edge: #E0A23A; --cue: #4BA3C3; --cue-ink: #071116; --bad: #E2675B; --ok: #5BBF85;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --light: #111418; --paper: #191D23; --ink: #E7EAEE; --muted: #9AA3AE; --line: #2C323A;
+  --film: #07080A; --edge: #E0A23A; --cue: #4BA3C3; --cue-ink: #071116; --bad: #E2675B; --ok: #5BBF85;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--light); color: var(--ink); font: 15px/1.5 var(--body); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--cue); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.muted { color: var(--muted); }
+
+/* ---------- header ---------- */
+header { display: flex; align-items: center; gap: 14px; padding: 14px 24px; flex-wrap: wrap; }
+.brand { font: 800 26px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; margin-right: auto; }
+.brand span { color: var(--edge); }
+select { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; max-width: 260px; }
+.btn { background: var(--cue); color: var(--cue-ink); border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.btn.danger { color: var(--bad); }
+
+/* ---------- filmstrip (signature) ---------- */
+.strip { background: var(--film); padding: 0 0; overflow: hidden; position: relative; }
+.strip::before, .strip::after {
+  content: ""; display: block; height: 18px; opacity: .8;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, #E9E4D8 9px 21px, transparent 21px 30px) center / 100% 8px no-repeat;
+}
+.frames { display: flex; justify-content: safe center; gap: 6px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
+.frames::-webkit-scrollbar { display: none; }
+.cell { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; }
+.cell .no { font: 500 10px/1 var(--mono); color: var(--edge); letter-spacing: .08em; }
+.cell .no b { font-weight: 500; color: var(--ok); }
+.cell img { height: 120px; width: auto; display: block; border-radius: 2px; background: #2a2e35; }
+.cell.ph { width: 68px; height: 133px; }
+.cell.ph div { height: 120px; margin-top: 13px; background: #23272e; border-radius: 2px; }
+.strip .label { position: absolute; right: 14px; bottom: 22px; font: 500 10px/1 var(--mono); color: var(--edge); letter-spacing: .1em; text-transform: uppercase; background: var(--film); padding: 3px 6px; }
+
+/* ---------- steps ---------- */
+main { max-width: 920px; margin: 0 auto; padding: 28px 20px 80px; }
+.step { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; }
+.step.current { border-color: var(--cue); box-shadow: 0 0 0 1px var(--cue); }
+.step.locked { opacity: .55; }
+.step > .head { display: flex; align-items: baseline; gap: 14px; padding: 16px 20px; }
+.step .n { font: 800 30px/1 var(--display); color: var(--edge); width: 22px; }
+.step h2 { font: 600 22px/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; margin: 0; }
+.step .sum { margin-left: auto; text-align: right; }
+.step .sum.done::before { content: "✓ "; color: var(--ok); }
+.step .body { padding: 0 20px 20px 56px; }
+.step.locked .body { display: none; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.row + .row { margin-top: 12px; }
+label.opt { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+p.hint { margin: 0 0 12px; color: var(--muted); }
+
+.drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 46px 20px; text-align: center; cursor: pointer; background: var(--paper); }
+.drop.over { border-color: var(--cue); background: color-mix(in srgb, var(--cue) 8%, var(--paper)); }
+.drop strong { display: block; font: 600 26px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
+
+.bar { height: 8px; background: var(--light); border-radius: 4px; overflow: hidden; flex: 1; min-width: 160px; }
+.bar i { display: block; height: 100%; background: var(--cue); width: 0; transition: width .4s; }
+.bar.indet i { width: 30%; animation: slide 1.2s infinite ease-in-out; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.err { color: var(--bad); margin-top: 10px; white-space: pre-wrap; }
+
+/* people pairing */
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pair { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.pair .tag { grid-column: 1 / -1; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.pair img, .slot { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; }
+.pair .arrow { color: var(--edge); font-family: var(--mono); }
+.slot { border: 1.5px dashed var(--line); display: grid; place-items: center; cursor: pointer; color: var(--muted); font-size: 13px; text-align: center; padding: 6px; background: transparent; }
+.slot:hover, .slot.over { border-color: var(--cue); color: var(--cue); }
+.slot.filled { border: 0; padding: 0; overflow: hidden; }
+.slot.filled img { border-radius: 6px; }
+.pair.everyone { border-style: dashed; }
+
+.preview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.preview figure { margin: 0; }
+.preview img { width: 100%; max-height: 420px; object-fit: contain; background: var(--film); border-radius: 6px; display: block; }
+.preview figcaption { font: 500 11px/1 var(--mono); color: var(--edge); letter-spacing: .08em; text-transform: uppercase; margin-top: 6px; }
+input[type=range] { accent-color: var(--cue); flex: 1; min-width: 140px; }
+video { width: 100%; max-height: 560px; background: var(--film); border-radius: 8px; margin-top: 14px; }
+
+@media (max-width: 640px) {
+  header { padding: 12px 16px; }
+  main { padding: 20px 16px 60px; }
+  .step .body { padding: 0 16px 16px; }
+  .step > .head { flex-wrap: wrap; padding: 14px 16px; }
+  .step .sum { margin-left: 36px; text-align: left; width: 100%; }
+  .preview { grid-template-columns: 1fr; }
+  .cell img { height: 90px; }
+}
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } .bar.indet i { animation: none; width: 100%; opacity: .5; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Face<span>/</span>swap desk</div>
+  <select id="jobPick" aria-label="Job"></select>
+  <button class="btn ghost" id="newBtn">New video</button>
+</header>
+<div class="strip" id="strip" hidden><div class="frames" id="frames"></div><div class="label" id="stripLabel"></div></div>
+<main id="main"></main>
+<input type="file" id="fileVideo" accept="video/*" hidden>
+<input type="file" id="fileImage" accept="image/*" hidden>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad = n => String(n).padStart(8, "0");
+
+let job = null;          // status from the server
+let jobs = [];
+let pollTimer = null;
+let uploading = null;    // {loaded,total} while sending a video
+let previewFrame = 1;
+let previewUrl = null;
+let previewBusy = false;
+let lastError = null;
+const opts = load("opts", { det: 640, every: 10, threshold: 0.35, crf: 18 });
+
+function load(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || "{}") }; } catch { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+async function api(path, { method = "GET", body, form } = {}) {
+  const init = { method };
+  if (form) init.body = form;
+  else if (body) { init.body = JSON.stringify(body); init.headers = { "Content-Type": "application/json" }; }
+  const r = await fetch(path, init);
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { msg = (await r.json()).detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return r.headers.get("content-type")?.includes("json") ? r.json() : r.blob();
+}
+const fileUrl = p => p ? `/files/${job.id}/${p}` : null;
+
+// ---------------- jobs ----------------
+async function refreshJobs(selectId) {
+  jobs = await api("/api/jobs");
+  const pick = $("#jobPick");
+  pick.innerHTML = `<option value="">${jobs.length ? "Open a job…" : "No jobs yet"}</option>` +
+    jobs.map(j => `<option value="${esc(j.id)}">${esc(j.id)}</option>`).join("");
+  pick.value = selectId || "";
+}
+
+async function openJob(id) {
+  previewUrl = null; lastError = null; previewFrame = 1;
+  if (!id) { job = null; history.replaceState(null, "", "/"); render(); return; }
+  history.replaceState(null, "", "#" + id);
+  job = await api(`/api/jobs/${id}`);
+  $("#jobPick").value = id;
+  render(); poll();
+}
+
+function poll() {
+  clearTimeout(pollTimer);
+  if (!job?.task?.running) return;
+  pollTimer = setTimeout(async () => {
+    try { job = await api(`/api/jobs/${job.id}`); } catch (e) { lastError = e.message; }
+    render(); poll();
+  }, 900);
+}
+
+async function act(fn) {
+  lastError = null;
+  try { job = await fn(); } catch (e) { lastError = e.message; }
+  render(); poll();
+}
+
+function uploadVideo(file) {
+  if (!file) return;
+  const form = new FormData(); form.append("file", file);
+  const xhr = new XMLHttpRequest();
+  uploading = { loaded: 0, total: file.size, name: file.name };
+  job = null; render();
+  xhr.upload.onprogress = e => { uploading.loaded = e.loaded; render(); };
+  xhr.onload = async () => {
+    uploading = null;
+    if (xhr.status >= 300) {
+      try { lastError = JSON.parse(xhr.responseText).detail; } catch { lastError = xhr.statusText; }
+      render(); return;
+    }
+    const st = JSON.parse(xhr.responseText);
+    await refreshJobs(st.id); openJob(st.id);
+  };
+  xhr.onerror = () => { uploading = null; lastError = "Upload failed. Is the server still running?"; render(); };
+  xhr.open("POST", "/api/jobs"); xhr.send(form);
+}
+
+let imageSlot = null;
+function pickImage(slot) { imageSlot = slot; $("#fileImage").value = ""; $("#fileImage").click(); }
+function uploadImage(slot, file) {
+  if (!file) return;
+  const form = new FormData(); form.append("file", file);
+  previewUrl = null;
+  act(() => api(`/api/jobs/${job.id}/sources/${slot}`, { method: "POST", form }));
+}
+
+// ---------------- filmstrip ----------------
+let stripKey = "";
+function renderStrip() {
+  const strip = $("#strip");
+  const total = job?.meta?.frames || 0;
+  if (!total || job.frames < total) { strip.hidden = true; stripKey = ""; return; }
+  strip.hidden = false;
+  const n = Math.min(14, total);
+  const idx = Array.from({ length: n }, (_, i) => 1 + Math.round(i * (total - 1) / Math.max(1, n - 1)));
+  const key = job.id + ":" + idx.map(i => i <= job.swapped ? "s" : "o").join("");
+  $("#stripLabel").textContent = job.swapped >= total ? "swapped" : job.swapped ? `swapping ${job.swapped}/${total}` : "original";
+  if (key === stripKey) return;
+  stripKey = key;
+  $("#frames").innerHTML = idx.map(i => {
+    const sw = i <= job.swapped;
+    return `<div class="cell"><div class="no">${sw ? "<b>●</b> " : "▸ "}${pad(i)}</div>
+      <img loading="lazy" alt="Frame ${i}" src="/api/jobs/${job.id}/frame/${i}?w=200&kind=${sw ? "swapped" : "frames"}"></div>`;
+  }).join("");
+}
+
+// ---------------- steps ----------------
+function stepState() {
+  const m = job?.meta, t = job?.task;
+  const split = !!m && job.frames >= m.frames;
+  const picked = job && (job.all_source || job.people.some(p => p.source));
+  const swapped = split && job.swapped >= m.frames;
+  return { m, t, split, picked, swapped, done: [split, split && job.scanned, picked, swapped, !!job?.output] };
+}
+
+function progress(t, unit) {
+  if (!t?.running) return "";
+  const pct = t.total ? Math.min(100, 100 * t.done / t.total) : 0;
+  let eta = "";
+  if (t.total && t.done > 3) {
+    const left = (t.elapsed / t.done) * (t.total - t.done);
+    eta = ` · ${left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s"} left`;
+  }
+  return `<div class="row"><div class="bar ${t.total ? "" : "indet"}"><i style="width:${pct}%"></i></div>
+    <span class="mono muted">${t.total ? `${t.done}/${t.total} ${unit}${eta}` : "working…"}</span></div>`;
+}
+const taskErr = name => (job?.task && !job.task.running && job.task.error && job.task.name === name)
+  ? `<div class="err">${esc(job.task.error)}</div>` : "";
+const running = name => job?.task?.running && job.task.name === name;
+const busy = () => !!job?.task?.running;
+
+function step(n, title, sum, isDone, state, body) {
+  return `<section class="step ${state}">
+    <div class="head"><span class="n">${n}</span><h2>${title}</h2>
+      <span class="sum mono muted ${isDone ? "done" : ""}">${sum || ""}</span></div>
+    <div class="body">${body}</div></section>`;
+}
+
+function render() {
+  renderStrip();
+  const main = $("#main");
+  if (uploading) {
+    const pct = 100 * uploading.loaded / uploading.total;
+    main.innerHTML = `<div class="drop"><strong>Uploading ${esc(uploading.name)}</strong>
+      <div class="row" style="justify-content:center;margin-top:14px"><div class="bar" style="max-width:360px"><i style="width:${pct}%"></i></div>
+      <span class="mono muted">${Math.round(pct)}%</span></div></div>`;
+    return;
+  }
+  if (!job) {
+    main.innerHTML = `<div class="drop" id="drop" tabindex="0" role="button">
+      <strong>Drop a video to start</strong>
+      <span class="muted">or click to choose one. It's split into frames on this computer; nothing is uploaded anywhere else.</span></div>
+      ${lastError ? `<div class="err">${esc(lastError)}</div>` : ""}`;
+    const drop = $("#drop");
+    drop.onclick = () => $("#fileVideo").click();
+    drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileVideo").click(); } };
+    dropZone(drop, f => uploadVideo(f));
+    return;
+  }
+
+  const s = stepState();
+  const current = s.done.findIndex((d, i) => !d && !(i === 1 && s.split));  // finding people is optional
+  const cls = (i, unlocked) => !unlocked ? "locked" : (i === current || running(["split","faces","","swap","merge"][i]) ? "current" : "");
+  const m = s.m;
+
+  // 1 split
+  const sum1 = s.split ? `${m.frames} frames · ${Math.round(m.fps_float * 100) / 100} fps · ${m.width}×${m.height} · ${m.has_audio ? "audio" : "no audio"}` : running("split") ? "splitting…" : "";
+  const body1 = running("split") ? progress(s.t, "frames") :
+    `<p class="hint">${esc(job.video || "")} → ${s.split ? "frames ready." : "not split yet."}</p>
+     <div class="row"><button class="btn ${s.split ? "ghost" : ""} small" data-act="split" ${busy() ? "disabled" : ""}>${s.split ? "Split again" : "Split into frames"}</button>
+     <button class="btn ghost small danger" data-act="delete" ${busy() ? "disabled" : ""}>Delete job</button></div>${taskErr("split")}`;
+
+  // 2 faces
+  const nPeople = job.people.length;
+  const sum2 = job.scanned ? `${nPeople} ${nPeople === 1 ? "person" : "people"} found` : running("faces") ? "scanning…" : "optional";
+  const body2 = running("faces") ? `<p class="hint">Loading the face models takes a moment the first time.</p>${progress(s.t, "sampled frames")}` :
+    `<p class="hint">Find each different person, so you can give each one their own new face. Skip this to put one face on everybody.</p>
+     <div class="row">
+       <label class="opt">Check every <select data-opt="every">${[1, 5, 10, 20].map(v => `<option ${v == opts.every ? "selected" : ""}>${v}</option>`).join("")}</select> frames</label>
+       <label class="opt">Detector size <select data-opt="det">${[640, 960, 1280].map(v => `<option ${v == opts.det ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+     </div>
+     <div class="row"><button class="btn ${job.scanned ? "ghost" : ""} small" data-act="faces" ${busy() ? "disabled" : ""}>${job.scanned ? "Find people again" : "Find people"}</button>
+       ${job.scanned ? `<span class="muted" style="font-size:13px">Finding again clears the faces you picked.</span>` : ""}</div>
+     <p class="hint" style="margin-top:10px;font-size:13px">Missing someone? Use a bigger detector size or check more frames.</p>${taskErr("faces")}`;
+
+  // 3 pick faces
+  const picks = job.people.filter(p => p.source).length;
+  const sum3 = picks ? `${picks} of ${nPeople} people get a new face` : job.all_source ? "one face for everyone" : "";
+  const card = (id, label, target, src, extra = "") => `
+    <div class="pair ${extra}">
+      <div class="tag"><span>${label}</span>${src ? `<button class="btn ghost small" data-clear="${id}" aria-label="Remove new face for ${label}">Remove</button>` : ""}</div>
+      ${target ? `<img src="${fileUrl(target)}" alt="${label} in the video">` : `<div class="slot" style="cursor:default">every face in the video</div>`}
+      <span class="arrow">→</span>
+      <button class="slot ${src ? "filled" : ""}" data-slot="${id}" aria-label="Choose new face for ${label}">
+        ${src ? `<img src="${fileUrl(src)}" alt="New face for ${label}">` : "Drop or click to pick a new face"}</button>
+    </div>`;
+  const everyoneNote = nPeople && picks ? `<p class="hint" style="font-size:13px">Only people with a new face are changed; everyone else stays the same.</p>` : "";
+  const body3 = `
+    <div class="pairs">
+      ${job.people.map(p => card(p.id, p.id.replace("_", " "), p.image, p.source)).join("")}
+      ${!picks ? card("all", "Everyone", null, job.all_source, "everyone") : ""}
+    </div>${everyoneNote}
+    <div class="row"><label class="opt">Match strictness <input type="range" min="0.2" max="0.6" step="0.01" data-opt="threshold" value="${opts.threshold}" style="max-width:200px"><span class="mono" id="thrVal">${(+opts.threshold).toFixed(2)}</span></label></div>
+    <p class="hint" style="font-size:13px;margin-top:4px">Lower it if someone isn't being replaced; raise it if the wrong person is.</p>
+    <div class="row" style="margin-top:14px"><label class="opt" style="flex:1">Frame <input type="range" min="1" max="${m?.frames || 1}" value="${previewFrame}" id="frameRange"><span class="mono" id="frameNo">${pad(previewFrame)}</span></label>
+      <button class="btn small" data-act="preview" ${!s.picked || busy() || previewBusy ? "disabled" : ""}>${previewBusy ? "Previewing…" : "Preview this frame"}</button></div>
+    <div class="preview">
+      <figure><img id="origImg" src="/api/jobs/${job.id}/frame/${previewFrame}?w=720" alt="Original frame"><figcaption>Original</figcaption></figure>
+      <figure>${previewUrl ? `<img src="${previewUrl}" alt="Preview with new faces">` : `<div class="slot" style="aspect-ratio:auto;height:100%;min-height:160px;cursor:default">${s.picked ? "Pick a frame and preview it" : "Pick a new face first"}</div>`}<figcaption>Preview</figcaption></figure>
+    </div>${lastError && !busy() ? `<div class="err">${esc(lastError)}</div>` : ""}`;
+
+  // 4 swap
+  const partial = s.split && job.swapped > 0 && job.swapped < m.frames;
+  const sum4 = s.swapped ? `${job.swapped} frames swapped` : running("swap") ? "swapping…" : partial ? `${job.swapped}/${m.frames} done` : "";
+  const body4 = running("swap") ? progress(s.t, "frames") :
+    `<p class="hint">Puts the new faces on every frame with the settings above. Watch the strip at the top fill in.</p>
+     <div class="row"><button class="btn ${s.swapped ? "ghost" : ""} small" data-act="swap" ${!s.picked || busy() ? "disabled" : ""}>${s.swapped ? "Swap all again" : "Swap all frames"}</button>
+       ${partial ? `<button class="btn ghost small" data-act="resume" ${busy() ? "disabled" : ""}>Continue from frame ${job.swapped + 1}</button>` : ""}</div>${taskErr("swap")}`;
+
+  // 5 merge
+  const body5 = running("merge") ? progress({ ...s.t, total: 0 }, "") :
+    `<div class="row"><label class="opt">Quality <select data-opt="crf">${[[14, "Best"], [18, "High"], [23, "Smaller file"]].map(([v, l]) => `<option value="${v}" ${v == opts.crf ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+       <button class="btn ${job.output ? "ghost" : ""} small" data-act="merge" ${!s.swapped || busy() ? "disabled" : ""}>${job.output ? "Make video again" : "Make video"}</button>
+       ${job.output ? `<a class="btn small" href="${fileUrl(job.output)}" download="${esc(job.id)}.mp4" style="text-decoration:none">Download</a>` : ""}</div>
+     ${job.output ? `<video controls playsinline src="${fileUrl(job.output)}"></video>` : `<p class="hint" style="margin-top:10px">Joins the swapped frames with the original sound into an mp4.</p>`}${taskErr("merge")}`;
+
+  main.innerHTML =
+    step(1, "Split video", sum1, s.split, cls(0, true), body1) +
+    step(2, "Find people", sum2, job.scanned, cls(1, s.split), body2) +
+    step(3, "Pick new faces", sum3, s.picked, cls(2, s.split), body3) +
+    step(4, "Swap faces", sum4, s.swapped, cls(3, s.split && s.picked), body4) +
+    step(5, "Make video", job.output ? "output.mp4 ready" : running("merge") ? "encoding…" : "", !!job.output, cls(4, s.swapped), body5);
+
+  wire();
+}
+
+function wire() {
+  const main = $("#main");
+  main.querySelectorAll("[data-act]").forEach(b => b.onclick = () => actions[b.dataset.act]());
+  main.querySelectorAll("[data-slot]").forEach(b => {
+    b.onclick = () => pickImage(b.dataset.slot);
+    dropZone(b, f => uploadImage(b.dataset.slot, f));
+  });
+  main.querySelectorAll("[data-clear]").forEach(b => b.onclick = () => {
+    previewUrl = null; act(() => api(`/api/jobs/${job.id}/sources/${b.dataset.clear}`, { method: "DELETE" }));
+  });
+  main.querySelectorAll("[data-opt]").forEach(el => {
+    el.oninput = () => {
+      opts[el.dataset.opt] = +el.value; save("opts", opts);
+      if (el.dataset.opt === "threshold") $("#thrVal").textContent = (+el.value).toFixed(2);
+    };
+  });
+  const fr = $("#frameRange");
+  if (fr) {
+    let t;
+    fr.oninput = () => {
+      previewFrame = +fr.value; $("#frameNo").textContent = pad(previewFrame);
+      clearTimeout(t); t = setTimeout(() => { $("#origImg").src = `/api/jobs/${job.id}/frame/${previewFrame}?w=720`; }, 120);
+    };
+  }
+}
+
+const actions = {
+  split: () => act(() => api(`/api/jobs/${job.id}/split`, { method: "POST" })),
+  faces: () => { previewUrl = null; act(() => api(`/api/jobs/${job.id}/faces`, { method: "POST", body: { every: opts.every, det_size: opts.det } })); },
+  swap: () => act(() => api(`/api/jobs/${job.id}/swap`, { method: "POST", body: { threshold: opts.threshold, det_size: opts.det, resume: false } })),
+  resume: () => act(() => api(`/api/jobs/${job.id}/swap`, { method: "POST", body: { threshold: opts.threshold, det_size: opts.det, resume: true } })),
+  merge: () => act(() => api(`/api/jobs/${job.id}/merge`, { method: "POST", body: { crf: opts.crf } })),
+  async preview() {
+    previewBusy = true; lastError = null; render();
+    try {
+      const blob = await api(`/api/jobs/${job.id}/preview`, { method: "POST", body: { frame: previewFrame, threshold: opts.threshold, det_size: opts.det } });
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(blob);
+    } catch (e) { lastError = e.message; }
+    previewBusy = false; render();
+  },
+  async delete() {
+    const id = job.id;
+    if (!confirm(`Delete ${id}? Its frames, picked faces and video are removed from disk.`)) return;
+    lastError = null;
+    try { await api(`/api/jobs/${id}`, { method: "DELETE" }); await refreshJobs(); openJob(""); }
+    catch (e) { lastError = e.message; render(); }
+  },
+};
+
+function dropZone(el, onFile) {
+  el.ondragover = e => { e.preventDefault(); el.classList.add("over"); };
+  el.ondragleave = () => el.classList.remove("over");
+  el.ondrop = e => { e.preventDefault(); el.classList.remove("over"); onFile(e.dataTransfer.files[0]); };
+}
+
+$("#fileVideo").onchange = e => uploadVideo(e.target.files[0]);
+$("#fileImage").onchange = e => uploadImage(imageSlot, e.target.files[0]);
+$("#newBtn").onclick = () => openJob("");
+$("#jobPick").onchange = e => openJob(e.target.value);
+
+(async () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  await refreshJobs(id);
+  openJob(jobs.some(j => j.id === id) ? id : "");
+})();
+</script>
+</body>
+</html>

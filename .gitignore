@@ -1,0 +1,11 @@
+models/
+.venv/
+work/
+*.mp4
+__pycache__/
+jobs/
+/job/
+/examples/
+*.egg-info/
+.DS_Store
+/--pair
